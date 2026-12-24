@@ -1,0 +1,12 @@
+PROGRAM UVPY.DEL
+* Usage: UVPY.DEL <file> <@ID>
+FNAME = FIELD(@SENTENCE, ' ', 2)
+ID = FIELD(@SENTENCE, ' ', 3)
+IF FNAME = '' OR ID = '' THEN STOP 'ERR: usage UVPY.DEL <file> <id>'
+OPEN FNAME TO FD THEN ELSE
+   CRT 'ERR: cannot open ':FNAME
+   STOP
+END
+DELETE FD, ID
+CRT 'OK'
+STOP

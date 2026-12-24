@@ -40,13 +40,16 @@ RUN set -eux \
     && useradd -u 5001 -l -m -g u2_group -G wheel -p $(openssl passwd -1 u2dev) u2dev \
     && ssh-keygen -q -N "" -t dsa -f /etc/ssh/ssh_host_dsa_key \
     && ssh-keygen -q -N "" -t rsa -f /etc/ssh/ssh_host_rsa_key \
+    && ssh-keygen -q -N "" -t ecdsa -f /etc/ssh/ssh_host_ecdsa_key \
+    && ssh-keygen -q -N "" -t ed25519 -f /etc/ssh/ssh_host_ed25519_key \
     && mkdir /tmp_dir \
     && echo '/data/uv/bin/uv' >> /home/u2dev/.bash_profile \
     && /usr/sbin/sshd
 
-COPY *uv.sh /usr/local/bin/
+COPY --chmod=755 *uv.sh /usr/local/bin/
+COPY --chmod=755 uvrestart.sh /usr/local/bin/uvrestart
 
-HEALTHCHECK --interval=1m --start-period=5m CMD "check_uv.sh"
+HEALTHCHECK --interval=1m --start-period=10m CMD "check_uv.sh"
 
 WORKDIR $UVHOME
 

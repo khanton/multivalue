@@ -1,0 +1,37 @@
+PROGRAM UVPY.LOAD
+* Usage: UVPY.LOAD <file> <wire-file>
+* Wire format: one record per line, fields separated by CHAR(31):
+*   <@ID> ^F <attr1> ^F <attr2> ...
+FNAME = FIELD(@SENTENCE, ' ', 2)
+WFILE = FIELD(@SENTENCE, ' ', 3)
+IF FNAME = '' OR WFILE = '' THEN STOP 'ERR: usage UVPY.LOAD <file> <wire-file>'
+OPEN FNAME TO FD THEN ELSE
+   CRT 'ERR: cannot open ':FNAME
+   STOP
+END
+OPENSEQ WFILE TO FSEQ THEN ELSE
+   CRT 'ERR: cannot open wire file ':WFILE
+   STOP
+END
+SEP = CHAR(31)
+N = 0
+LOOP
+   READSEQ LINE FROM FSEQ THEN ELSE EXIT
+   ID = FIELD(LINE, SEP, 1)
+   IF ID # '' THEN
+      REC = ''
+      NA = DCOUNT(LINE, SEP) - 1
+      FOR A = 1 TO NA
+         REC<A> = FIELD(LINE, SEP, A + 1)
+      NEXT A
+      WRITE REC ON FD, ID THEN ELSE
+         CLOSESEQ FSEQ
+         CRT 'ERR: write failed for ':ID
+         STOP
+      END
+      N = N + 1
+   END
+REPEAT
+CLOSESEQ FSEQ
+CRT 'OK ':N
+STOP

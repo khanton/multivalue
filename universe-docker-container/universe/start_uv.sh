@@ -52,7 +52,7 @@ then
       # saved in the repository and this script will move it
       # to /data/universe, remove the one in /usr/uv and
       # replace it with a soft link to our version.
-      mkdir /data/universe
+      mkdir -p /data/universe
       cp /shared-data/auto-install/UV.ACCOUNT /data/universe
       rm $UVHOME/UV.ACCOUNT
       ln -s /data/universe/UV.ACCOUNT $UVHOME/UV.ACCOUNT
@@ -109,10 +109,97 @@ bin/uv -revno
 #bin/uvregen -s licenseno -e expdate -u #users -p CONNPL:# -p UVNET:# -d #Devices -p AUDIT:1 or 0
 
 # The following lines will restart Universe.  This is required with new uvregen work
-uv -admin -stop -force
-uv -admin -start
+#
+# NOTE: a forced stop (and a container that was killed) leaves the UniVerse
+# shared memory segments behind.  UniVerse refuses to start while they exist
+# ("UniVerse is already running or memory segments exist!"), so the segments
+# must be removed first.  They are owned by uvdb, therefore ipcrm has to run
+# as uvdb: root inside the container has no CAP_IPC_OWNER and gets
+# "ipcrm: permission denied".
+#
+# The same logic is installed as /usr/local/bin/uvrestart (universe/uvrestart.sh)
+# so UniVerse can be restarted from a shell/SSH session too.
+
+uv_shm_ids() {
+   ipcs -m 2>/dev/null | awk '$3 == "uvdb" {print $2}'
+}
+
+uv_stop_and_clean() {
+   uv -admin -stop -force -now >/dev/null 2>&1
+
+   i=0
+   while [ $i -lt 30 ]
+   do
+      [ -z "$(uv_shm_ids)" ] && return 0
+      sleep 1
+      i=$((i + 1))
+   done
+
+   for id in $(uv_shm_ids)
+   do
+      echo "Removing stale UniVerse shared memory segment ${id}"
+      sudo -u uvdb ipcrm -m "$id" >/dev/null 2>&1
+   done
+
+   sleep 1
+   return 0
+}
+
+uv_stop_and_clean
+
+i=0
+while [ $i -lt 3 ]
+ do
+   if uv -admin -start
+   then
+      break
+   fi
+   echo "uv -admin -start failed - cleaning up shared memory and retrying"
+   uv_stop_and_clean
+   i=$((i + 1))
+done
 
 # Some installs are not allowing ssh logins by default.  The following line will
 # remove the nologin script.
 rm -rf /run/nologin
+
+# Make the UniVerse commands reachable from SSH sessions.  sshd starts the
+# session with its own PATH which does not necessarily contain $UVHOME/bin, so
+# plain "ssh -p 20022 root@host -t uvadmin" could fail with "command not found".
+#
+# uv, uvadmin and uvsh take the account to work in from the current directory,
+# and an SSH session starts in /root, which is not a UniVerse account: uvadmin
+# asks "This directory is not set up for uniVerse" and uvsh just exits 1 with no
+# message at all ("ssh host uvsh 'LIST VOC'" used to fail silently).  So every
+# command gets a wrapper that switches to $UVHOME unless the caller is already
+# inside an account.  A UniVerse account always has a VOC file, which is the
+# marker used here (D_* entries are dictionaries and may be files or
+# directories, so they are not reliable).
+for cmd in uv uvadmin uvsh uvregen uvsql uv_repadmin uv.rc
+ do
+   if [ -x "${UVHOME}/bin/${cmd}" ]
+   then
+      cat > "/usr/local/bin/${cmd}" <<EOF
+#!/bin/sh
+uvhome="\${UVHOME:-${UVHOME}}"
+
+# UniVerse has no terminfo entries for the *-256color terminals (macOS Terminal
+# and tmux default to xterm-256color), and uv/uvadmin abort with
+# "terminfo kcuf1 capability is required".  Fall back to plain xterm.
+case "\$TERM" in
+   *-256color|*-direct) TERM=xterm; export TERM ;;
+esac
+
+if [ ! -e './VOC' ]; then
+   cd "\$uvhome" || exit 1
+fi
+exec "\$uvhome/bin/${cmd}" "\$@"
+EOF
+      chmod 755 "/usr/local/bin/${cmd}"
+   fi
+done
+
+echo "export PATH=\"\$PATH:${UVHOME}:${UVHOME}/bin\"" > /etc/profile.d/universe.sh
+chmod 644 /etc/profile.d/universe.sh
+
 /usr/sbin/sshd -D

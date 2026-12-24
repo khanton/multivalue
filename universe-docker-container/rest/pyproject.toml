@@ -1,0 +1,15 @@
+[project]
+name = "universe-rest"
+version = "0.1.0"
+description = "REST API над UniVerse (FastAPI + UOPY)"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-dotenv>=1.0",
+    "uopy>=1.5",
+]
+
+[tool.uv]
+# это приложение, а не библиотека: uv не должен собирать и ставить сам проект
+package = false

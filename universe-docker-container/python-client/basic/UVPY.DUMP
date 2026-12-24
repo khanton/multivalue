@@ -1,0 +1,52 @@
+PROGRAM UVPY.DUMP
+* Usage: UVPY.DUMP <file> [max-records]
+* Prints one JSON object per line: {"_id":"..","a1":"..","a2":".."}
+FNAME = FIELD(@SENTENCE, ' ', 2)
+MAXN = FIELD(@SENTENCE, ' ', 3)
+IF FNAME = '' THEN STOP 'ERR: usage UVPY.DUMP <file> [max]'
+IF MAXN = '' THEN MAXN = 1000000
+MAXN = ICONV(MAXN, 'MD')
+IF MAXN = '' THEN MAXN = 1000000
+OPEN FNAME TO F THEN ELSE
+   CRT '{"error":"cannot open ':FNAME:'"}'
+   STOP
+END
+Q = CHAR(34)
+BS = CHAR(92)
+EXECUTE 'SELECT ':FNAME CAPTURING JUNK
+N = 0
+LOOP
+   READNEXT ID THEN ELSE EXIT
+   IF N >= MAXN THEN EXIT
+   READ R FROM F, ID THEN
+      V = ID
+      GOSUB ESC
+      JSON = '{':Q:'_id':Q:':':Q:V:Q
+      NA = DCOUNT(R, @AM)
+      FOR A = 1 TO NA
+         V = R<A>
+         GOSUB ESC
+         IF V # '' THEN JSON = JSON:',':Q:'a':A:Q:':':Q:V:Q
+      NEXT A
+      JSON = JSON:'}'
+      CRT JSON
+      N = N + 1
+   END
+REPEAT
+STOP
+
+ESC:
+   CONVERT @VM TO ';' IN V
+   CONVERT @SVM TO ';' IN V
+   W = ''
+   FOR K = 1 TO LEN(V)
+      C = V[K, 1]
+      CH = C
+      IF C = Q THEN CH = BS:Q
+      IF C = BS THEN CH = BS:BS
+      IF SEQ(C) < 32 THEN CH = ' '
+      W = W:CH
+   NEXT K
+   V = TRIM(W)
+   RETURN
+END

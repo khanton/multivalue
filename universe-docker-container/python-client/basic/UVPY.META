@@ -1,0 +1,33 @@
+PROGRAM UVPY.META
+* Usage: UVPY.META <file> <wire-file>
+* Wire format: <name> ^F <attribute> ^F <conversion> ^F <heading>
+OPEN 'DICT', FIELD(@SENTENCE, ' ', 2) TO FD THEN ELSE
+   CRT 'ERR: no dictionary for ':FIELD(@SENTENCE, ' ', 2)
+   STOP
+END
+WFILE = FIELD(@SENTENCE, ' ', 3)
+OPENSEQ WFILE TO FSEQ THEN ELSE
+   CRT 'ERR: cannot open wire file ':WFILE
+   STOP
+END
+SEP = CHAR(31)
+N = 0
+LOOP
+   READSEQ L FROM FSEQ THEN ELSE EXIT
+   NM = FIELD(L, SEP, 1)
+   AT = FIELD(L, SEP, 2)
+   IF NM # '' AND AT # '' THEN
+      DR = ''
+      DR<1> = 'D'
+      DR<2> = AT
+      DR<3> = FIELD(L, SEP, 3)
+      DR<7> = FIELD(L, SEP, 4)
+      WRITE DR ON FD, NM THEN ELSE
+         CRT 'ERR: cannot write dictionary item ':NM
+      END
+      N = N + 1
+   END
+REPEAT
+CLOSESEQ FSEQ
+CRT 'OK ':N
+STOP

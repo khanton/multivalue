@@ -1,0 +1,40 @@
+PROGRAM UVPY.GET
+* Usage: UVPY.GET <file> <@ID>   (печатает одну JSON-строку или ничего)
+FNAME = FIELD(@SENTENCE, ' ', 2)
+ID = FIELD(@SENTENCE, ' ', 3)
+IF FNAME = '' OR ID = '' THEN STOP 'ERR: usage UVPY.GET <file> <id>'
+OPEN FNAME TO F THEN ELSE
+   CRT 'ERR: cannot open ':FNAME
+   STOP
+END
+READ R FROM F, ID THEN
+   Q = CHAR(34)
+   BS = CHAR(92)
+   V = ID
+   GOSUB ESC
+   JSON = '{':Q:'_id':Q:':':Q:V:Q
+   NA = DCOUNT(R, @AM)
+   FOR A = 1 TO NA
+      V = R<A>
+      GOSUB ESC
+      IF V # '' THEN JSON = JSON:',':Q:'a':A:Q:':':Q:V:Q
+   NEXT A
+   CRT JSON:'}'
+END
+STOP
+
+ESC:
+   CONVERT @VM TO ';' IN V
+   CONVERT @SVM TO ';' IN V
+   W = ''
+   FOR K = 1 TO LEN(V)
+      C = V[K, 1]
+      CH = C
+      IF C = Q THEN CH = BS:Q
+      IF C = BS THEN CH = BS:BS
+      IF SEQ(C) < 32 THEN CH = ' '
+      W = W:CH
+   NEXT K
+   V = TRIM(W)
+   RETURN
+END
